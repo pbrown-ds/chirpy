@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"os"
 	"sync/atomic"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 	_ "github.com/lib/pq"
 	"github.com/pbrown-ds/chirpy/internal/database"
@@ -16,12 +18,29 @@ import (
 type apiConfig struct {
 	fileserverHits atomic.Int32
 	db             *database.Queries
+	platform       string
+}
+
+type User struct {
+	ID        uuid.UUID `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Email     string    `json:"email"`
+}
+
+type Chirp struct {
+	ID        uuid.UUID `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Body      string    `json:"body"`
+	UserID    uuid.UUID `json:"user_id"`
 }
 
 func main() {
 	// Loads the .env file into the environment variables.
 	godotenv.Load()
 	dbURL := os.Getenv("DB_URL")
+	platform := os.Getenv("PLATFORM")
 
 	// Opens connection to database
 	db, err := sql.Open("postgres", dbURL)
@@ -34,7 +53,11 @@ func main() {
 
 	servemux := http.NewServeMux()
 
-	cfg := &apiConfig{db: dbQueries}
+	// Read in configuration variables from .env
+	cfg := &apiConfig{
+		db:       dbQueries,
+		platform: platform,
+	}
 
 	fileServer := http.FileServer(http.Dir("."))
 
@@ -60,7 +83,19 @@ func main() {
 	servemux.HandleFunc("POST /admin/reset", cfg.handlerReset)
 
 	// Add the endpoint for validating Chirps, accepts POST requests
-	servemux.HandleFunc("POST /api/validate_chirp", cfg.handlerChirpsValidate)
+	// servemux.HandleFunc("POST /api/validate_chirp", cfg.handlerChirpsValidate)
+
+	// Add the endpoint for creating users, accepts POST requests
+	servemux.HandleFunc("POST /api/users", cfg.handlerCreateUser)
+
+	// Add the endpoint for creating chirps
+	servemux.HandleFunc("POST /api/chirps", cfg.handlerCreateChirp)
+
+	// Add the endpoint that reutnrs all chirps in the database
+	servemux.HandleFunc("GET /api/chirps", cfg.handlerGetChirps)
+
+	// Add the endpoint for getting a single chirp by its ID, which is passed in as a parameter
+	servemux.HandleFunc("GET /api/chirps/{chirpID}", cfg.handlerGetChirp)
 
 	// Set server parameters
 	server := http.Server{
