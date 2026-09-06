@@ -97,6 +97,9 @@ func main() {
 	// Add the endpoint for getting a single chirp by its ID, which is passed in as a parameter
 	servemux.HandleFunc("GET /api/chirps/{chirpID}", cfg.handlerGetChirp)
 
+	// Add the endpoint for users to login
+	servemux.HandleFunc("POST /api/login", cfg.handlerLogin)
+
 	// Set server parameters
 	server := http.Server{
 		Addr:    ":8080",
