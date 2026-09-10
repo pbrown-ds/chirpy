@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"net/http"
 	"testing"
 	"time"
 
@@ -54,5 +55,19 @@ func TestJWTWrongSecret(t *testing.T) {
 	_, err = ValidateJWT(token, wrongSecret)
 	if err == nil {
 		t.Fatal("ValidateJWT succeeded with the wrong secret, want error")
+	}
+}
+
+func TestGetBearerToken(t *testing.T) {
+	headers := http.Header{}
+	headers.Set("Authorization", "Bearer test-token")
+
+	token, err := GetBearerToken(headers)
+	if err != nil {
+		t.Fatalf("GetBearerToken failed: %v", err)
+	}
+
+	if token != "test-token" {
+		t.Errorf("GetBearerToken returned %q, want %q", token, "test-token")
 	}
 }

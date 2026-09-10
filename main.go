@@ -19,6 +19,7 @@ type apiConfig struct {
 	fileserverHits atomic.Int32
 	db             *database.Queries
 	platform       string
+	secret         string
 }
 
 type User struct {
@@ -41,6 +42,8 @@ func main() {
 	godotenv.Load()
 	dbURL := os.Getenv("DB_URL")
 	platform := os.Getenv("PLATFORM")
+	// log.Println("platform:", platform)
+	secret := os.Getenv("SECRET")
 
 	// Opens connection to database
 	db, err := sql.Open("postgres", dbURL)
@@ -57,6 +60,7 @@ func main() {
 	cfg := &apiConfig{
 		db:       dbQueries,
 		platform: platform,
+		secret:   secret,
 	}
 
 	fileServer := http.FileServer(http.Dir("."))
@@ -88,6 +92,9 @@ func main() {
 	// Add the endpoint for creating users, accepts POST requests
 	servemux.HandleFunc("POST /api/users", cfg.handlerCreateUser)
 
+	// Add the endpoint for users to update their email and password
+	servemux.HandleFunc("PUT /api/users", cfg.handlerUpdateUser)
+
 	// Add the endpoint for creating chirps
 	servemux.HandleFunc("POST /api/chirps", cfg.handlerCreateChirp)
 
@@ -99,6 +106,12 @@ func main() {
 
 	// Add the endpoint for users to login
 	servemux.HandleFunc("POST /api/login", cfg.handlerLogin)
+
+	// Add the endpoint to refresh the refresh tokens
+	servemux.HandleFunc("POST /api/refresh", cfg.handlerRefresh)
+
+	// Add the endpoint to revoke refresh tokens
+	servemux.HandleFunc("POST /api/revoke", cfg.handlerRevoke)
 
 	// Set server parameters
 	server := http.Server{

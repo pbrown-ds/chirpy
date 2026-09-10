@@ -1,7 +1,11 @@
 package auth
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
+	"net/http"
+	"strings"
 	"time"
 
 	"github.com/alexedwards/argon2id"
@@ -59,4 +63,33 @@ func ValidateJWT(tokenString, tokenSecret string) (uuid.UUID, error) {
 	}
 
 	return userID, nil
+}
+
+// Gets Bearer JWT
+func GetBearerToken(headers http.Header) (string, error) {
+	authHeader := headers.Get("Authorization")
+
+	if authHeader == "" {
+		return "", fmt.Errorf("authorization header not found")
+	}
+
+	const prefix = "Bearer "
+
+	if !strings.HasPrefix(authHeader, prefix) {
+		return "", fmt.Errorf("authorization header does not use Bearer scheme")
+	}
+
+	return strings.TrimSpace(strings.TrimPrefix(authHeader, prefix)), nil
+}
+
+// Generates a random 256-bit hex-encoded string for the refresh token
+func MakeRefreshToken() string {
+	tokenBytes := make([]byte, 32)
+
+	_, err := rand.Read(tokenBytes)
+	if err != nil {
+		panic(err)
+	}
+
+	return hex.EncodeToString(tokenBytes)
 }
