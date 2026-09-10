@@ -93,3 +93,20 @@ func MakeRefreshToken() string {
 
 	return hex.EncodeToString(tokenBytes)
 }
+
+// Extracts API key from the Authorization header
+func GetAPIKey(headers http.Header) (string, error) {
+	authHeader := headers.Get("Authorization")
+
+	if authHeader == "" {
+		return "", fmt.Errorf("authorization header not found")
+	}
+
+	const prefix = "ApiKey "
+
+	if !strings.HasPrefix(authHeader, prefix) {
+		return "", fmt.Errorf("authorization header does not use ApiKey scheme")
+	}
+
+	return strings.TrimSpace(strings.TrimPrefix(authHeader, prefix)), nil
+}

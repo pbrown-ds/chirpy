@@ -20,13 +20,15 @@ type apiConfig struct {
 	db             *database.Queries
 	platform       string
 	secret         string
+	polka_key      string
 }
 
 type User struct {
-	ID        uuid.UUID `json:"id"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
-	Email     string    `json:"email"`
+	ID          uuid.UUID `json:"id"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	Email       string    `json:"email"`
+	IsChirpyRed bool      `json:"is_chirpy_red"`
 }
 
 type Chirp struct {
@@ -44,6 +46,7 @@ func main() {
 	platform := os.Getenv("PLATFORM")
 	// log.Println("platform:", platform)
 	secret := os.Getenv("SECRET")
+	polka_key := os.Getenv("POLKA_KEY")
 
 	// Opens connection to database
 	db, err := sql.Open("postgres", dbURL)
@@ -58,9 +61,10 @@ func main() {
 
 	// Read in configuration variables from .env
 	cfg := &apiConfig{
-		db:       dbQueries,
-		platform: platform,
-		secret:   secret,
+		db:        dbQueries,
+		platform:  platform,
+		secret:    secret,
+		polka_key: polka_key,
 	}
 
 	fileServer := http.FileServer(http.Dir("."))
@@ -104,6 +108,9 @@ func main() {
 	// Add the endpoint for getting a single chirp by its ID, which is passed in as a parameter
 	servemux.HandleFunc("GET /api/chirps/{chirpID}", cfg.handlerGetChirp)
 
+	// Add the endpoint for deleting a chirp by its chirpID
+	servemux.HandleFunc("DELETE /api/chirps/{chirpID}", cfg.handlerDeleteChirp)
+
 	// Add the endpoint for users to login
 	servemux.HandleFunc("POST /api/login", cfg.handlerLogin)
 
@@ -112,6 +119,9 @@ func main() {
 
 	// Add the endpoint to revoke refresh tokens
 	servemux.HandleFunc("POST /api/revoke", cfg.handlerRevoke)
+
+	// Add the endpoint to upgrade users to ChirpyRed through Polka webhook
+	servemux.HandleFunc("POST /api/polka/webhooks", cfg.handlerPolkaWebhook)
 
 	// Set server parameters
 	server := http.Server{
