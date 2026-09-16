@@ -315,6 +315,17 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 // Handler for getting chirps, ascending order by created_at is already in chirps.sql
 func (cfg *apiConfig) handlerGetChirps(w http.ResponseWriter, r *http.Request) {
 	authorIDString := r.URL.Query().Get("author_id")
+	sort := r.URL.Query().Get("sort")
+
+	// Ascending is the default.
+	if sort == "" {
+		sort = "asc"
+	}
+
+	if sort != "asc" && sort != "desc" {
+		respondWithError(w, http.StatusBadRequest, "Invalid sort parameter")
+		return
+	}
 
 	var chirps []database.Chirp
 	var err error
@@ -326,9 +337,17 @@ func (cfg *apiConfig) handlerGetChirps(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		chirps, err = cfg.db.GetChirpsByAuthor(r.Context(), authorID)
+		if sort == "desc" {
+			chirps, err = cfg.db.GetChirpsByAuthorDesc(r.Context(), authorID)
+		} else {
+			chirps, err = cfg.db.GetChirpsByAuthor(r.Context(), authorID)
+		}
 	} else {
-		chirps, err = cfg.db.GetChirps(r.Context())
+		if sort == "desc" {
+			chirps, err = cfg.db.GetChirpsDesc(r.Context())
+		} else {
+			chirps, err = cfg.db.GetChirps(r.Context())
+		}
 	}
 
 	if err != nil {
